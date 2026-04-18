@@ -857,13 +857,68 @@ export function allocate(
 // Ideal for financial calculations where accuracy is critical.
 
 /**
- * Parse a number or string to a precise string representation
+ * Convert a scientific-notation string (e.g. "1e-7", "-1.23e+10") to a plain
+ * decimal string that BigInt can parse.
+ * @internal
+ */
+function scientificToDecimal(str: string): string {
+    const match = str.match(/^(-?)(\d+\.?\d*)[eE]([+-]?\d+)$/);
+    if (!match) {
+        throw new Error(`Invalid numeric value: ${str}`);
+    }
+
+    const sign = match[1];
+    const base = match[2];
+    const exp = parseInt(match[3], 10);
+
+    const dotIdx = base.indexOf('.');
+    let digits: string;
+    let dotPos: number; // position of decimal point counting from left of digit string
+
+    if (dotIdx === -1) {
+        digits = base;
+        dotPos = digits.length + exp;
+    } else {
+        digits = base.slice(0, dotIdx) + base.slice(dotIdx + 1);
+        dotPos = dotIdx + exp;
+    }
+
+    let result: string;
+    if (dotPos <= 0) {
+        result = '0.' + '0'.repeat(-dotPos) + digits;
+    } else if (dotPos >= digits.length) {
+        result = digits + '0'.repeat(dotPos - digits.length);
+    } else {
+        result = digits.slice(0, dotPos) + '.' + digits.slice(dotPos);
+    }
+
+    // Strip trailing zeros after decimal point
+    if (result.includes('.')) {
+        result = result.replace(/\.?0+$/, '') || '0';
+    }
+
+    const signed = sign + result;
+    return signed === '-0' ? '0' : signed;
+}
+
+/**
+ * Parse a number or string to a precise string representation.
+ * Handles scientific notation (e.g. 1e-7, "1.23e+10") by converting to
+ * plain decimal so that downstream BigInt operations never see "e".
  */
 export function parseToString(value: number | string): string {
     if (typeof value === 'string') {
-        return value.trim();
+        const trimmed = value.trim();
+        if (/[eE]/.test(trimmed)) {
+            return scientificToDecimal(trimmed);
+        }
+        return trimmed;
     }
-    return value.toString();
+    const str = value.toString();
+    if (/[eE]/.test(str)) {
+        return scientificToDecimal(str);
+    }
+    return str;
 }
 
 /**
@@ -1552,7 +1607,8 @@ export function isValidDecimalFormat(value: string): boolean {
 }
 
 /**
- * Safely parse a value to a precise decimal string, returning default for invalid inputs
+ * Safely parse a value to a precise decimal string, returning default for invalid inputs.
+ * Handles scientific notation (e.g. 1e-7, "1.23e+10") transparently.
  */
 export function safeParsePreciseString(
     value: any,
@@ -1566,7 +1622,8 @@ export function safeParsePreciseString(
         if (!isValidNumber(value)) {
             return defaultValue;
         }
-        return value.toString();
+        // parseToString handles scientific notation (e.g. 1e-7 → "0.0000001")
+        return parseToString(value);
     }
 
     if (typeof value === 'string') {
@@ -1574,7 +1631,15 @@ export function safeParsePreciseString(
         if (isValidDecimalFormat(trimmed)) {
             return trimmed;
         }
-        // Try to extract number
+        // Handle scientific notation strings (e.g. "1e-7", "-1.23e+10")
+        if (/^-?\d+\.?\d*[eE][+-]?\d+$/.test(trimmed)) {
+            try {
+                return scientificToDecimal(trimmed);
+            } catch {
+                return defaultValue;
+            }
+        }
+        // Try to extract a plain number (strip currency symbols, spaces, etc.)
         const extracted = trimmed.replace(/[^\d.-]/g, '');
         if (isValidDecimalFormat(extracted)) {
             return extracted;

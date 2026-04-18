@@ -303,6 +303,61 @@ describe('Math Utilities', () => {
         });
     });
 
+    describe('Scientific Notation Handling', () => {
+        test('parseToString - converts scientific notation numbers to decimal strings', () => {
+            expect(MathUtils.parseToString(1e-7)).toBe('0.0000001');
+            expect(MathUtils.parseToString(1.5e-4)).toBe('0.00015');
+            expect(MathUtils.parseToString(-1e-7)).toBe('-0.0000001');
+            expect(MathUtils.parseToString(1.23e10)).toBe('12300000000');
+            expect(MathUtils.parseToString(1e21)).toBe('1000000000000000000000');
+        });
+
+        test('parseToString - converts scientific notation strings to decimal strings', () => {
+            expect(MathUtils.parseToString('1e-7')).toBe('0.0000001');
+            expect(MathUtils.parseToString('-1.5e+3')).toBe('-1500');
+            expect(MathUtils.parseToString('2.5e-2')).toBe('0.025');
+        });
+
+        test('parseToString - leaves plain decimal strings unchanged', () => {
+            expect(MathUtils.parseToString('123.45')).toBe('123.45');
+            expect(MathUtils.parseToString(123.45)).toBe('123.45');
+            expect(MathUtils.parseToString('0')).toBe('0');
+        });
+
+        test('preciseAdd - handles scientific notation inputs', () => {
+            expect(MathUtils.preciseAdd(1e-7, 2e-7)).toBe('0.0000003');
+            expect(MathUtils.preciseAdd('1e-7', '2e-7')).toBe('0.0000003');
+            expect(MathUtils.preciseAdd(1e10, 5e9)).toBe('15000000000');
+        });
+
+        test('preciseMultiply - handles scientific notation inputs', () => {
+            expect(MathUtils.preciseMultiply(1e-3, 1e-3)).toBe('0.000001');
+            expect(MathUtils.preciseMultiply('1.5e2', '2')).toBe('300');
+        });
+
+        test('preciseDivide - handles scientific notation inputs', () => {
+            expect(MathUtils.preciseDivide(1e-6, 2)).toBe('0.0000005');
+            expect(MathUtils.preciseDivide('3e3', '1e2')).toBe('30');
+        });
+
+        test('safeParsePreciseString - converts scientific notation numbers', () => {
+            expect(MathUtils.safeParsePreciseString(1e-7)).toBe('0.0000001');
+            expect(MathUtils.safeParsePreciseString(-1e-7)).toBe('-0.0000001');
+            expect(MathUtils.safeParsePreciseString(1e21)).toBe('1000000000000000000000');
+        });
+
+        test('safeParsePreciseString - converts scientific notation strings', () => {
+            expect(MathUtils.safeParsePreciseString('1e-7')).toBe('0.0000001');
+            expect(MathUtils.safeParsePreciseString('-2.5e+3')).toBe('-2500');
+        });
+
+        test('safeParsePreciseString - returns default for NaN/Infinity', () => {
+            expect(MathUtils.safeParsePreciseString(NaN)).toBe('0');
+            expect(MathUtils.safeParsePreciseString(Infinity)).toBe('0');
+            expect(MathUtils.safeParsePreciseString(NaN, '99')).toBe('99');
+        });
+    });
+
     describe('Distribution Functions', () => {
         test('distribute - even distribution', () => {
             const result = MathUtils.distribute(100, 3);
