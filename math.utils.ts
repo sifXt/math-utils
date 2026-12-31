@@ -127,6 +127,28 @@ export function round(
     mode: MathRoundingMode = DEFAULT_MATH_ROUNDING_MODE,
 ): number {
     const num = toNumber(value);
+    if (Number.isFinite(num) && Number.isInteger(decimalPlaces) && decimalPlaces > 0) {
+        // Scaling in binary can turn 1.13 into 112.99999999999999.
+        const decimal = parseToString(num);
+        const point = decimal.indexOf('.');
+        if (point === -1 || decimal.length - point - 1 <= decimalPlaces) {
+            return num;
+        }
+
+        const modes = {
+            [MathRoundingMode.CEIL]: PrecisionRoundingMode.CEIL,
+            [MathRoundingMode.FLOOR]: PrecisionRoundingMode.FLOOR,
+            [MathRoundingMode.TRUNCATE]: PrecisionRoundingMode.DOWN,
+            [MathRoundingMode.BANKERS]: PrecisionRoundingMode.HALF_EVEN,
+            // Math.round breaks ties toward positive infinity, including for negatives.
+            [MathRoundingMode.STANDARD]: num < 0
+                ? PrecisionRoundingMode.HALF_DOWN
+                : PrecisionRoundingMode.HALF_UP,
+        };
+        const rounding = modes[mode] ?? modes[MathRoundingMode.STANDARD];
+        return Number(preciseRound(decimal, decimalPlaces, rounding));
+    }
+
     const multiplier = Math.pow(10, decimalPlaces);
     const shifted = num * multiplier;
 
