@@ -40,6 +40,30 @@ describe('Math Utilities', () => {
             expect(MathUtils.round(123.5, 0)).toBe(124);
         });
 
+        test('preserves exact decimal inputs in directed rounding modes', () => {
+            expect(MathUtils.floor(1.13, 2)).toBe(1.13);
+            expect(MathUtils.floor('4.35', 2)).toBe(4.35);
+            expect(MathUtils.truncate(-1.13, 2)).toBe(-1.13);
+            expect(MathUtils.ceil(1.1, 2)).toBe(1.1);
+            expect(MathUtils.ceil('0.07', 2)).toBe(0.07);
+        });
+
+        test('rounds decimal ties toward positive infinity or to even', () => {
+            expect(MathUtils.round('1.005', 2)).toBe(1.01);
+            expect(MathUtils.round(35.855, 2)).toBe(35.86);
+            expect(MathUtils.round(-1.125, 2)).toBe(-1.12);
+            expect(MathUtils.round(1.005, 2, MathRoundingMode.BANKERS)).toBe(1);
+            expect(MathUtils.round(1.015, 2, MathRoundingMode.BANKERS)).toBe(1.02);
+        });
+
+        test('does not snap nearby values to a rounding boundary', () => {
+            expect(MathUtils.floor(1.129999999999, 2)).toBe(1.12);
+            expect(MathUtils.ceil(1.130000000001, 2)).toBe(1.14);
+            expect(MathUtils.round(1.004999999999, 2)).toBe(1);
+            expect(MathUtils.round(1.005e-7, 9)).toBe(1.01e-7);
+            expect(MathUtils.truncate(-0.001, 2)).toBe(-0);
+        });
+
         test("round - banker's rounding", () => {
             expect(MathUtils.round(2.5, 0, MathRoundingMode.BANKERS)).toBe(2);
             expect(MathUtils.round(3.5, 0, MathRoundingMode.BANKERS)).toBe(4);
